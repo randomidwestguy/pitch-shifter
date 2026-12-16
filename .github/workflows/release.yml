@@ -1,0 +1,26 @@
+# Builds the Mac app and puts it on the Releases page.
+# Run it from the Actions tab. Raise "version" in package.json before each new release.
+name: Build and release
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run dist
+      - name: Name the downloads
+        run: |
+          mkdir out
+          mv dist/Pitch-Shifter-arm64.dmg "out/Pitch-Shifter-Apple-Silicon.dmg"
+          mv dist/Pitch-Shifter-x64.dmg "out/Pitch-Shifter-Intel.dmg"
+      - name: Create the release
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release create "v$V" out/*.dmg --title "Pitch Shifter $V" --notes "Pick Apple-Silicon for a Mac with an M1 chip or later, or Intel for older Macs. See the README for the first-launch steps."
+        env:
+          GH_TOKEN: ${{ github.token }}

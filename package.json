@@ -1,0 +1,61 @@
+{
+  "name": "pitch-shifter",
+  "productName": "Pitch Shifter",
+  "version": "1.0.0",
+  "description": "Change the pitch, key and speed of audio files",
+  "author": "Alex Gamble",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac --publish never"
+  },
+  "build": {
+    "appId": "com.midwesternish.pitchshifter",
+    "publish": null,
+    "files": [
+      "main.js",
+      "app/**/*"
+    ],
+    "artifactName": "Pitch-Shifter-${arch}.${ext}",
+    "mac": {
+      "category": "public.app-category.music",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "icon": "build/icon.png"
+    },
+    "copyright": "© 2026 Alex Gamble",
+    "dmg": {
+      "title": "Pitch Shifter",
+      "background": "build/background.png",
+      "iconSize": 112,
+      "iconTextSize": 13,
+      "contents": [
+        {
+          "x": 180,
+          "y": 210,
+          "type": "file"
+        },
+        {
+          "x": 480,
+          "y": 210,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0"
+  }
+}
