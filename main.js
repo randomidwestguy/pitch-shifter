@@ -39,6 +39,7 @@ function menu() {
       { label: 'Add Files…', accelerator: 'Cmd+O', click: press('file') }, { type: 'separator' },
       { label: 'Save File…', accelerator: 'Cmd+S', click: press('one') },
       { label: 'Save Mix…', accelerator: 'Shift+Cmd+S', click: press('mix') }, { type: 'separator' },
+      { label: 'Clear All Files', accelerator: 'Shift+Cmd+Backspace', click: press('clear') }, { type: 'separator' },
       { role: 'close' }
     ] },
     { role: 'editMenu' },

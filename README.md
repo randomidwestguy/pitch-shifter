@@ -18,13 +18,14 @@ Change the pitch, key and speed of audio files, play several together, and save 
 | Cmd S | Save the selected file |
 | Shift Cmd S | Save the mix |
 | Cmd 0 | Reset pitch and speed |
+| Shift Cmd Delete | Clear all files |
 
 ## Make the downloads (for the owner)
 
 1. In GitHub Desktop, choose **File > Add Local Repository**, pick this folder and accept the offer to create a repository.
 2. Click **Publish repository**. Untick "Keep this code private" if you want anyone to be able to download the app.
 3. On github.com, open the repository's **Actions** tab, choose **Build and release**, then **Run workflow**.
-4. When it finishes, both files are on the **Releases** page. Share that link.
+4. When it finishes, open **Releases**. The new version is a draft only you can see. Download it and try it, then click the pencil and **Publish release**.
 
 For a new version, raise `version` in `package.json`, push, and run the workflow again.
 

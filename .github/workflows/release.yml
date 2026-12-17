@@ -1,4 +1,4 @@
-# Builds the Mac app and puts it on the Releases page.
+# Builds the Mac app and saves it as a draft release, which only the owner sees until they click Publish.
 # Run it from the Actions tab. Raise "version" in package.json before each new release.
 name: Build and release
 on: workflow_dispatch
@@ -21,6 +21,6 @@ jobs:
       - name: Create the release
         run: |
           V=$(node -p "require('./package.json').version")
-          gh release create "v$V" out/*.dmg --title "Pitch Shifter $V" --notes "Pick Apple-Silicon for a Mac with an M1 chip or later, or Intel for older Macs. See the README for the first-launch steps."
+          gh release create "v$V" out/*.dmg --draft --title "Pitch Shifter $V" --notes "Pick Apple-Silicon for a Mac with an M1 chip or later, or Intel for older Macs. See the README for the first-launch steps."
         env:
           GH_TOKEN: ${{ github.token }}
