@@ -59,6 +59,12 @@ body.drag main{box-shadow:0 0 0 8px var(--blue)}
 .facts b{display:block;font-size:26px;line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums}.facts b.t{font-size:19px;line-height:1.25}
 .facts small{display:block;font-size:14px;line-height:1.35;margin-top:4px;color:#3a3a5e}
 .facts ul{list-style:none;margin:0;padding:0;font-size:15px;line-height:1.5}.facts li+li{margin-top:6px}.facts li strong{font-weight:700}
+#words{margin-top:16px;border-radius:20px;padding:20px;background:var(--tint)}
+.wtop{justify-content:space-between;gap:14px 20px}.wtop h3{font-size:17px;font-weight:700;margin:0;line-height:1.3}.wtop p{margin:4px 0 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#wBar{margin-top:16px;gap:8px 16px}.bar{height:10px;border-radius:5px;background:#dfe3fb;overflow:hidden;flex:1 1 220px}.bar i{display:block;height:100%;width:0;background:var(--blue);border-radius:5px}#wMsg{font-size:14px;flex:1 1 220px}
+#wOut .lang{margin:18px 0 0;font-size:14px;font-weight:600;color:var(--soft)}#wOut ol{list-style:none;margin:12px 0 0;padding:0 4px 0 0;display:grid;gap:16px;max-height:460px;overflow:auto}
+#wOut li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:start}#wOut .wt{min-height:32px;padding:0 10px;font-size:13px;font-variant-numeric:tabular-nums;background:#fff;border-radius:16px}
+#wOut .wo{margin:4px 0 0;font-size:17px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}#wOut .we{margin:4px 0 0;font-size:15px;line-height:1.45;color:var(--soft);overflow-wrap:anywhere}#wOut .none{margin:16px 0 0;font-weight:600}
 .who{font-size:18px;line-height:1.3;font-weight:700;margin:0 0 16px;overflow-wrap:anywhere}#whoP{margin-bottom:8px}
 .half{gap:8px;margin-top:14px}.half button{background:#fff;padding:0 12px;font-size:14px}
 .fix{margin-top:14px;gap:12px 20px}#fixer{gap:12px 20px}.fix button{background:none;padding:0;font-size:15px;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
@@ -72,7 +78,9 @@ body.drag main{box-shadow:0 0 0 8px var(--blue)}
 <div class="wide"><h2>Complementary keys</h2><ul id="comp"></ul></div>
 <div class="wide"><h2>Vibe</h2><b id="vibe" class="t">…</b></div></div>
 <div class="row fix"><button id="fix" aria-expanded="false" aria-controls="fixer">Not right? Set the BPM and key</button>
-<div class="row" id="fixer" hidden><label>Original BPM <input id="setBpm" type="number" min="30" max="300" step="0.1" inputmode="decimal"></label><label>Original key <select id="setKey"></select></label></div></div></section>
+<div class="row" id="fixer" hidden><label>Original BPM <input id="setBpm" type="number" min="30" max="300" step="0.1" inputmode="decimal"></label><label>Original key <select id="setKey"></select></label></div></div>
+<div id="words" hidden><div class="row wtop"><div><h3>What are they saying?</h3><p id="wNote" class="soft">See the words in <span id="wFile"></span>, with an English translation. It all runs on your computer.</p></div><div class="row"><button id="wGo" class="main">What are they saying?</button><button id="wCopy" hidden>Copy words</button><button id="wStop" hidden>Stop</button></div></div>
+<div id="wBar" class="row" hidden><div class="bar"><i id="wFill"></i></div><span id="wMsg" class="soft" role="status"></span></div><div id="wOut"></div></div></section>
 <style>
 .read{justify-content:space-between;margin-bottom:20px}
 #big{font-size:clamp(30px,5vw,44px);font-weight:800;line-height:1.05;white-space:nowrap}
@@ -514,6 +522,29 @@ onmessage=async({data:d})=>{
   postMessage({t:'done',id:d.id})}
 };
 </script>
+<script id="wcore">
+// Whisper tiny (sherpa-onnx export) in plain JS: log-mel features, language detection, greedy decoding.
+const W={SR:16000,SOT:50258,EOT:50257,TRANSLATE:50358,TRANSCRIBE:50359,NOTS:50363,NOSPEECH:50362,
+ LANG:'en,zh,de,es,ru,ko,fr,ja,pt,tr,pl,ca,nl,ar,sv,it,id,hi,fi,vi,he,uk,el,ms,cs,ro,da,hu,ta,no,th,ur,hr,bg,lt,la,mi,ml,cy,sk,te,fa,lv,bn,sr,az,sl,kn,et,mk,br,eu,is,hy,ne,mn,bs,kk,sq,sw,gl,mr,pa,si,km,sn,yo,so,af,oc,ka,be,tg,sd,gu,am,yi,lo,uz,fo,ht,ps,tk,nn,mt,sa,lb,my,bo,tl,mg,as,tt,haw,ln,ha,ba,jw,su'.split(','),
+ NAME:{en:'English',zh:'Chinese',de:'German',es:'Spanish',ru:'Russian',ko:'Korean',fr:'French',ja:'Japanese',pt:'Portuguese',tr:'Turkish',pl:'Polish',ca:'Catalan',nl:'Dutch',ar:'Arabic',sv:'Swedish',it:'Italian',id:'Indonesian',hi:'Hindi',fi:'Finnish',vi:'Vietnamese',he:'Hebrew',uk:'Ukrainian',el:'Greek',ms:'Malay',cs:'Czech',ro:'Romanian',da:'Danish',hu:'Hungarian',ta:'Tamil',no:'Norwegian',th:'Thai',ur:'Urdu',hr:'Croatian',bg:'Bulgarian',lt:'Lithuanian',la:'Latin',mi:'Maori',ml:'Malayalam',cy:'Welsh',sk:'Slovak',te:'Telugu',fa:'Persian',lv:'Latvian',bn:'Bengali',sr:'Serbian',az:'Azerbaijani',sl:'Slovenian',kn:'Kannada',et:'Estonian',mk:'Macedonian',br:'Breton',eu:'Basque',is:'Icelandic',hy:'Armenian',ne:'Nepali',mn:'Mongolian',bs:'Bosnian',kk:'Kazakh',sq:'Albanian',sw:'Swahili',gl:'Galician',mr:'Marathi',pa:'Punjabi',si:'Sinhala',km:'Khmer',sn:'Shona',yo:'Yoruba',so:'Somali',af:'Afrikaans',oc:'Occitan',ka:'Georgian',be:'Belarusian',tg:'Tajik',sd:'Sindhi',gu:'Gujarati',am:'Amharic',yi:'Yiddish',lo:'Lao',uz:'Uzbek',fo:'Faroese',ht:'Haitian Creole',ps:'Pashto',tk:'Turkmen',nn:'Nynorsk',mt:'Maltese',sa:'Sanskrit',lb:'Luxembourgish',my:'Burmese',bo:'Tibetan',tl:'Tagalog',mg:'Malagasy',as:'Assamese',tt:'Tatar',haw:'Hawaiian',ln:'Lingala',ha:'Hausa',ba:'Bashkir',jw:'Javanese',su:'Sundanese'}};
+W.lang=c=>W.NAME[c]||c;
+// any rate to 16 kHz mono, windowed sinc from a table of the repeating phases
+W.to16k=(chs,sr)=>{const L=chs[0],R=chs[1]||chs[0],g=(a,b)=>b?g(b,a%b):a,d=g(sr,W.SR),up=W.SR/d,dn=sr/d,n=Math.floor(L.length*up/dn),o=new Float32Array(n),k=sr/W.SR,half=Math.ceil(k*8),taps=2*half+1;
+ const P=up<=2000?up:0,tab=P?new Float32Array(P*taps):null;
+ const wfun=x=>{x/=k;return Math.abs(x)>=8?0:(x?Math.sin(Math.PI*x)/(Math.PI*x):1)*(.5+.5*Math.cos(Math.PI*x/8))};
+ if(P)for(let p=0;p<P;p++){const c=p*dn/up%1;let s=0;for(let j=0;j<taps;j++){const v=wfun(j-half-c);tab[p*taps+j]=v;s+=v}for(let j=0;j<taps;j++)tab[p*taps+j]/=s}
+ for(let i=0;i<n;i++){const c=i*dn/up,b=Math.floor(c)-half;let s=0;
+  if(P){const t=(i%P)*taps;for(let j=0;j<taps;j++){const q=b+j;if(q>=0&&q<L.length)s+=(L[q]+R[q])*tab[t+j]}o[i]=s*.5}
+  else{let ws=0;for(let j=0;j<taps;j++){const q=b+j,w=wfun(q-c);if(q>=0&&q<L.length){s+=(L[q]+R[q])*.5*w;ws+=w}}o[i]=ws?s/ws:0}}return o};
+// split at pauses into phrases of 4 to 28 seconds, never more than 30
+W.phrases=x=>{const H=320,n=Math.floor(x.length/H),e=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=i*H;j<(i+1)*H;j++)s+=x[j]*x[j];e[i]=Math.sqrt(s/H)}
+ const top=Math.max(1e-4,...e.slice().sort().slice(Math.floor(n*.95)||0)),quiet=e.map(v=>v<top*.08),out=[];let a=0;
+ while(a<n){let b=Math.min(n,a+Math.round(28*W.SR/H));if(b<n){let best=-1,run=0,cut=b;for(let i=a+Math.round(4*W.SR/H);i<b;i++){run=quiet[i]?run+1:0;if(run>=best&&run>=8){best=run;cut=i-(run>>1)}}if(best<0){let m=1e9;for(let i=b-Math.round(6*W.SR/H);i<b;i++)if(e[i]<m){m=e[i];cut=i}}b=cut}
+  let loud=0;for(let i=a;i<b;i++)if(e[i]>top*.12)loud++;if(loud>12)out.push([a*H,b*H]);a=b}return out};
+// log-mel, Whisper style: 400-point Hann STFT, hop 160, 80 Slaney mels, padded to 3000 frames
+
+
+</script>
 <script>
 {
 const $=i=>document.getElementById(i),SR=44100,black=[1,3,6,8,10],ZERO={semi:0,cents:0,speed:100,tape:false,voice:false};
@@ -544,7 +575,7 @@ function paint(){const st=sel.st,many=tracks.length>1;
   const c=t.st,sp=Math.round(params(t).s*100)-100;t.sh.textContent=label({semi:c.semi,cents:0});t.bDn.disabled=c.semi<=-12;t.bUp.disabled=c.semi>=12;t.ex.textContent=many?[c.cents?sg(c.cents)+' cents':'',sp?sg(sp)+'% speed':''].filter(Boolean).join(', '):'';
   if(t.gain)t.gain.gain.setTargetAtTime(h?t.vol:0,ctx.currentTime,.012)}
  const n=tracks.filter(heard).length;$('one').textContent=many?'Save selected file':'Save file';$('mix').hidden=!many||!!exp;$('mix').disabled=n<2;$('mix').textContent=n<2?'Save mix':`Save mix of ${n} files`;$('one').hidden=!!exp;$('halt').hidden=!exp;press($('fMp3'),fmtOut==='mp3');press($('fWav'),fmtOut==='wav');
- facts();draw()}
+ facts();showWords();draw()}
 function change(o){if(!tracks.length)return;Object.assign(sel.st,o);ab=false;retime();paint()}
 const semi=n=>change({semi:Math.max(-12,Math.min(12,n))});
 $('keys').onpointerdown=e=>{const go=e=>{const k=document.elementFromPoint(e.clientX,e.clientY)?.closest?.('#keys i');if(k&&+k.dataset.s!==sel.st.semi)semi(+k.dataset.s)};go(e);const up=()=>{removeEventListener('pointermove',go);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointermove',go);addEventListener('pointerup',up);addEventListener('pointercancel',up)};
@@ -631,7 +662,7 @@ function pick(t){if(sel!==t){sel=t;paint()}}
 function flush(){for(const b of bin)worker.postMessage({t:'drop',id:b.t.id});bin=[]}
 function clear(list){if(!list.length)return;const was=playing,old=sel;if(was)stop();flush();const keep=list.filter(t=>!t.sample);
  bin=keep.map(t=>({t,i:tracks.indexOf(t)}));for(const t of list){if(t.sample)worker.postMessage({t:'drop',id:t.id});t.el.remove();ro.unobserve(t.cv);t.gain?.disconnect();if(only===t.id)only=0}
- const at=tracks.indexOf(old);tracks=tracks.filter(t=>!list.includes(t));if(!tracks.includes(sel))sel=tracks[Math.min(at,tracks.length-1)]||BLANK;pos=tracks.length?Math.min(pos,total()-1):0;
+ const at=tracks.indexOf(old);for(const t of list)if(t.words&&['wait','load','run'].includes(t.words.state))t.words=null;tracks=tracks.filter(t=>!list.includes(t));if(!tracks.includes(sel))sel=tracks[Math.min(at,tracks.length-1)]||BLANK;pos=tracks.length?Math.min(pos,total()-1):0;
  if(keep.length)say(keep.length===1?`Removed ${keep[0].name}.`:`Removed ${keep.length} files.`);paint();if(was&&tracks.length)play()}
 function undo(){if(!bin.length)return;const was=playing;if(was)stop();for(const{t,i}of bin){tracks.splice(i,0,t);t.s=want(t).s;if(t.gain)t.gain.connect(bus);else wire(t);ro.observe(t.cv)}sel=bin[0].t;bin=[];for(const t of tracks)$('tracks').append(t.el);say('');paint();if(was)play()}
 $('clear').onclick=()=>clear([...tracks]);$('undo').onclick=undo;
@@ -645,6 +676,7 @@ const ro=new ResizeObserver(draw);
 // adding files
 function add(c,name,fname,sample){const was=playing;if(was)stop();flush();if(tracks[0]?.sample)clear([tracks[0]]);if(!tracks.length)pos=0;
  const len=c[0].length,t={id:++uid,name,fname,sample,len,st:{...ZERO},s:1,on:true,vol:1,mul:1,fact:null};let top=1e-4;const B=2400;t.peaks=Array.from({length:B},(_,i)=>{let m=0;const a=Math.floor(i/B*len),b=Math.floor((i+1)/B*len),s=Math.max(1,(b-a)/200|0);for(let j=a;j<b;j+=s)m=Math.max(m,Math.abs(c[0][j]),c[1]?Math.abs(c[1][j]):0);top=Math.max(top,m);return m}).map(v=>v/top);
+ t.x16=W.to16k(c,SR);t.words=null;
  const n=Math.min(len,SR*600),x=new Float32Array(n),R=c[1]||c[0];for(let i=0;i<n;i++)x[i]=(c[0][i]+R[i])/2;study.postMessage({t:'study',id:t.id,x,sr:SR},[x.buffer]);
  worker.postMessage({t:'load',id:t.id,chs:c,sr:SR},c.map(a=>a.buffer));tracks.push(t);wire(t);row(t);sel=t;only=0;ab=false;paint();if(was&&!sample)play();return t}
 let line=Promise.resolve();
@@ -654,6 +686,42 @@ function open(files){const list=[...files];if(!list.length)return;line=line.then
 $('file').onchange=e=>{open(e.target.files);e.target.value=''};
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
 addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('drag');open(e.dataTransfer.files)});
+
+// what are they saying: Whisper on the original audio, never the shifted version
+const canWords=!!window.pitchNative?.words||/^https?:$/.test(location.protocol),mb=b=>Math.max(1,Math.round(b/1e6))+' MB',esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let engP=null,onEng=null,wLine=Promise.resolve();
+function webEngine(){let wk=null,main=null,seq=0;const pend=new Map,url=f=>new URL(f,location.href).href;
+ const useMain=async()=>{wk?.terminate();wk=null;const m=await import(url('whisper-web.mjs'));main=await m.createWhisper(p=>onEng?.(p))};
+ return{prepare:()=>new Promise((ok,bad)=>{let up=false;const fall=()=>{if(up)return;up=true;useMain().then(ok,bad)};
+   try{wk=new Worker(url('whisper-worker.mjs'),{type:'module'})}catch{return fall()}
+   wk.onerror=e=>{e.preventDefault?.();if(!up)fall();else for(const[,p]of pend)p.bad(new Error('The speech engine stopped.'))};
+   wk.onmessage=({data:d})=>{if(d.t==='prog')onEng?.(d);else if(d.t==='ready'){up=true;ok()}else if(d.t==='done'){pend.get(d.id)?.ok(d.r);pend.delete(d.id)}else if(d.t==='err'){if(!up){up=true;bad(new Error(d.msg))}else{pend.get(d.id)?.bad(new Error(d.msg));pend.delete(d.id)}}};
+   wk.postMessage({t:'prep'})}),
+  run:x=>main?main.run(x):new Promise((ok,bad)=>{const id=++seq;pend.set(id,{ok,bad});wk.postMessage({t:'run',id,x},[x.buffer])})}}
+function nativeEngine(){const n=window.pitchNative.words;return{prepare:()=>n.prepare(p=>onEng?.(p)),run:x=>n.run(x)}}
+function engine(){if(!engP){const e=window.pitchNative?.words?nativeEngine():webEngine();engP=e.prepare().then(()=>e,er=>{engP=null;throw er})}return engP}
+function listen(t){const w=t.words={state:'wait',lines:[],msg:'Waiting for the other file to finish…',p:0};showWords();
+ wLine=wLine.then(async()=>{if(t.words!==w)return;try{
+  w.state='load';w.msg='Starting the speech model…';showWords();
+  onEng=p=>{if(t.words!==w)return;w.p=p.total?p.got/p.total:0;w.msg=p.stage==='unpack'?'Unpacking the speech model, one time only…':p.stage==='open'?'Starting the speech model…':`Getting the speech model, one time only: ${mb(p.got)} of ${mb(p.total)}`;showWords()};
+  const E=await engine();onEng=null;const parts=W.phrases(t.x16);w.state='run';
+  for(let i=0;i<parts.length;i++){if(t.words!==w)return;w.p=i/parts.length;w.msg=parts.length>1?`Listening… part ${i+1} of ${parts.length}`:'Listening…';showWords();
+   const[a,b]=parts[i],r=await E.run(t.x16.slice(a,b));if(t.words!==w)return;const tx=(r.text||'').trim();
+   if(tx&&!/^[\[(♪*].*[\])♪*]$/.test(tx)&&(r.speech==null||r.speech>.35))w.lines.push({a,lang:r.lang,text:tidy(tx),english:tidy(r.english)})}
+  w.state='done'}catch(e){if(t.words===w){w.state='error';w.msg=(e&&e.message)||'Something went wrong.'}}finally{onEng=null;showWords()}})}
+// Whisper sometimes gets stuck repeating itself: keep one copy of a phrase that loops many times
+function tidy(t){let w=String(t||'').trim().split(/\s+/);if(!w[0])return'';for(let L=1;L<=8;L++){const o=[];for(let i=0;i<w.length;){let n=1;while(i+(n+1)*L<=w.length&&w.slice(i,i+L).join(' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')===w.slice(i+n*L,i+(n+1)*L).join(' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu,''))n++;if(n>=(L===1?6:L===2?4:3)){o.push(...w.slice(i,i+L));i+=n*L}else{o.push(w[i]);i++}}w=o}
+ return w.join(' ').replace(/(\s*\.{2,}\s*){2,}/g,'… ').replace(/(?:\s*…)+\s*$/,'').trim()}
+function showWords(){const box=$('words'),t=sel;box.hidden=!canWords||!tracks.length||!!t.sample;if(box.hidden)return;
+ const w=t.words,busy=w&&['wait','load','run'].includes(w.state);$('wFile').textContent=t.name;$('wGo').hidden=busy||w?.state==='done';$('wGo').textContent=w?.state==='error'?'Try again':'What are they saying?';$('wStop').hidden=!busy;$('wCopy').hidden=!(w?.state==='done'&&w.lines.length);
+ $('wNote').hidden=w?.state==='done';$('wBar').hidden=!(busy||w?.state==='error');$('wFill').parentNode.hidden=w?.state==='error';$('wFill').style.width=Math.round((w?.p||0)*100)+'%';$('wMsg').textContent=w?.msg||'';
+ let h='';if(w?.state==='done'||(w?.state==='run'&&w.lines.length)){const c={};for(const l of w.lines)c[l.lang]=(c[l.lang]||0)+1;const lang=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
+  if(!w.lines.length)h=w.state==='done'?'<p class="none">No words found in this file.</p>':'';
+  else h=`<p class="lang">${lang==='en'?'English, detected. No translation needed.':esc(W.lang(lang))+', detected. English underneath.'}</p><ol>`+w.lines.map(l=>`<li><button class="wt" data-a="${l.a}" aria-label="Play from ${fmt(l.a/16000)}">${fmt(l.a/16000)}</button><div><p class="wo">${esc(l.text)}</p>${l.english&&l.lang!=='en'?`<p class="we">${esc(l.english)}</p>`:''}</div></li>`).join('')+'</ol>'}
+ if($('wOut').dataset.h!==h){$('wOut').dataset.h=h;$('wOut').innerHTML=h}}
+$('wGo').onclick=()=>{if(tracks.length&&!sel.sample)listen(sel)};$('wStop').onclick=()=>{sel.words=null;showWords()};
+$('wOut').onclick=e=>{const b=e.target.closest('.wt');if(b){jump(+b.dataset.a/16000*SR/sel.s);if(!playing)play()}};
+$('wCopy').onclick=async()=>{const w=sel.words;if(!w)return;const txt=w.lines.map(l=>l.text+(l.english&&l.lang!=='en'?'\n'+l.english:'')).join('\n\n');try{await navigator.clipboard.writeText(txt);$('wCopy').textContent='Copied'}catch{$('wCopy').textContent='Copy not allowed here'}setTimeout(()=>$('wCopy').textContent='Copy words',1600)};
 
 // saving
 const i16=a=>{const o=new Int16Array(a.length);for(let i=0;i<a.length;i++){const v=Math.max(-1,Math.min(1,a[i]));o[i]=Math.round(v*32767)}return o};

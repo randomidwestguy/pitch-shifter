@@ -1,7 +1,7 @@
 {
   "name": "pitch-shifter",
   "productName": "Pitch Shifter",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Change the pitch, key and speed of audio files",
   "author": "Alex Gamble",
   "private": true,
@@ -15,19 +15,16 @@
     "publish": null,
     "files": [
       "main.js",
-      "app/**/*"
+      "preload.js",
+      "whisper-service.js",
+      "app/**/*",
+      "node_modules/**/*"
     ],
     "artifactName": "Pitch-Shifter-${arch}.${ext}",
     "mac": {
       "category": "public.app-category.music",
       "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        }
+        "dmg"
       ],
       "identity": "-",
       "hardenedRuntime": false,
@@ -52,10 +49,16 @@
           "path": "/Applications"
         }
       ]
-    }
+    },
+    "asarUnpack": [
+      "node_modules/sherpa-onnx-*/**"
+    ]
   },
   "devDependencies": {
     "electron": "^45.8.0",
     "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "sherpa-onnx-node": "2.0.4"
   }
 }

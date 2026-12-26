@@ -1,5 +1,8 @@
-const { app, BrowserWindow, Menu, nativeTheme, shell } = require('electron');
+const { app, BrowserWindow, Menu, nativeTheme, shell, ipcMain, utilityProcess } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const https = require('https');
+const { spawn } = require('child_process');
 const PAGE = path.join(__dirname, 'app', 'index.html');
 let win = null;
 
@@ -8,7 +11,7 @@ function open() {
     width: 1120, height: 940, minWidth: 420, minHeight: 560,
     title: 'Pitch Shifter', backgroundColor: '#e4e8ff', show: false,
     titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 15 },
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false }
   });
   win.loadFile(PAGE);
   win.once('ready-to-show', () => win.show());
@@ -56,11 +59,97 @@ function menu() {
   ]);
 }
 
+// "What are they saying?": Whisper base through sherpa-onnx, downloaded the first time it's used
+const MODEL_URL = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2';
+const MODEL_FILES = ['base-encoder.int8.onnx', 'base-decoder.int8.onnx', 'base-tokens.txt'];
+const modelDir = () => path.join(app.getPath('userData'), 'whisper-base');
+const haveModel = () => MODEL_FILES.every(f => fs.existsSync(path.join(modelDir(), f)));
+
+function download(url, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const go = (u, hops) => {
+      https.get(u, { headers: { 'User-Agent': 'Pitch-Shifter' } }, res => {
+        if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && hops < 8) {
+          res.resume(); return go(new URL(res.headers.location, u).href, hops + 1);
+        }
+        if (res.statusCode !== 200) { res.resume(); return reject(new Error(`The speech model could not be downloaded (error ${res.statusCode}).`)); }
+        const total = Number(res.headers['content-length']) || 0;
+        let got = 0, last = 0;
+        const out = fs.createWriteStream(file);
+        res.on('data', c => { got += c.length; const now = Date.now(); if (now - last > 150) { last = now; onProgress(got, total); } });
+        res.on('error', reject); out.on('error', reject);
+        out.on('finish', () => { onProgress(got, total); resolve(); });
+        res.pipe(out);
+      }).on('error', () => reject(new Error('The speech model could not be downloaded. Check your internet connection and try again.')));
+    };
+    go(url, 0);
+  });
+}
+
+function unpack(archive, into) {
+  return new Promise((resolve, reject) => {
+    const p = spawn('/usr/bin/tar', ['-xjf', archive, '-C', into, ...MODEL_FILES.map(f => `sherpa-onnx-whisper-base/${f}`)]);
+    p.on('error', reject);
+    p.on('close', code => code === 0 ? resolve() : reject(new Error('The speech model could not be unpacked.')));
+  });
+}
+
+async function fetchModel(send) {
+  if (haveModel()) return;
+  const tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'pitch-shifter-'));
+  try {
+    const archive = path.join(tmp, 'model.tar.bz2');
+    await download(MODEL_URL, archive, (got, total) => send({ stage: 'download', got, total }));
+    send({ stage: 'unpack', got: 1, total: 1 });
+    await unpack(archive, tmp);
+    fs.mkdirSync(modelDir(), { recursive: true });
+    for (const f of MODEL_FILES) fs.renameSync(path.join(tmp, 'sherpa-onnx-whisper-base', f), path.join(modelDir(), f));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+let service = null, serviceReady = null, seq = 0;
+const pending = new Map();
+function startService() {
+  if (serviceReady) return serviceReady;
+  serviceReady = new Promise((resolve, reject) => {
+    service = utilityProcess.fork(path.join(__dirname, 'whisper-service.js'), [], { serviceName: 'Pitch Shifter speech' });
+    service.on('message', m => {
+      if (m.t === 'ready') resolve();
+      else if (m.t === 'done') { pending.get(m.id)?.resolve(m.r); pending.delete(m.id); }
+      else if (m.t === 'err') { if (pending.has(m.id)) { pending.get(m.id).reject(new Error(m.msg)); pending.delete(m.id); } else reject(new Error(m.msg)); }
+    });
+    service.on('exit', () => {
+      const err = new Error('The speech engine stopped. Try again.');
+      for (const p of pending.values()) p.reject(err);
+      pending.clear(); service = null; serviceReady = null; reject(err);
+    });
+    service.postMessage({ t: 'load', dir: modelDir() });
+  });
+  return serviceReady;
+}
+
+let preparing = null;
+ipcMain.handle('words:prepare', e => {
+  const send = p => { if (!e.sender.isDestroyed()) e.sender.send('words:progress', p); };
+  if (!preparing) preparing = fetchModel(send).then(() => { send({ stage: 'open', got: 1, total: 1 }); return startService(); }).finally(() => { preparing = null; });
+  return preparing.then(() => true);
+});
+ipcMain.handle('words:run', async (_e, x) => {
+  await startService();
+  return new Promise((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, { resolve, reject });
+    service.postMessage({ t: 'run', id, x: Array.from(x) });
+  });
+});
+
 app.setAboutPanelOptions({
   applicationName: 'Pitch Shifter',
   applicationVersion: app.getVersion(),
   copyright: '© 2026 Alex Gamble',
-  credits: 'Change the pitch, key and speed of your audio.\nMP3 encoding by lamejs. Typeface: Figtree.'
+  credits: 'Change the pitch, key and speed of your audio.\nMP3 encoding by lamejs. Speech recognition by Whisper through sherpa-onnx. Typeface: Figtree.'
 });
 
 app.whenReady().then(() => {

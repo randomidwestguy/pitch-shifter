@@ -1,12 +1,16 @@
 # Pitch Shifter for Mac
 
-Change the pitch, key and speed of audio files, play several together, and save one file or the mix. Everything runs on your own Mac.
+Change the pitch, key and speed of audio files, play several together, see what the vocals are saying with an English translation, and save one file or the mix. Everything runs on your own Mac.
 
 ## Install
 
 1. On the **Releases** page, download `Pitch-Shifter-Apple-Silicon.dmg` (M1 chip or later) or `Pitch-Shifter-Intel.dmg` (older Macs). Apple menu > About This Mac shows which you have.
 2. Open it and drag Pitch Shifter into Applications.
 3. Open the app. The first time, macOS blocks it because it isn't registered with Apple. Click **Done**, go to System Settings > Privacy & Security, scroll down and click **Open Anyway**.
+
+## What are they saying?
+
+Select a file and click **What are they saying?** The first time, the app downloads the Whisper speech model (about 208 MB) and keeps it, so later runs work offline. It always listens to the original audio, not the pitch-shifted version, and shows each line in its language with the English translation underneath.
 
 ## Shortcuts
 
@@ -33,4 +37,4 @@ To try it from the code with Node.js installed: `npm install`, then `npm start`.
 
 ## Credits
 
-MP3 encoding by [lamejs](https://github.com/zhuker/lamejs) (LGPL). Figtree typeface (SIL Open Font License).
+MP3 encoding by [lamejs](https://github.com/zhuker/lamejs) (LGPL). Speech recognition by OpenAI's Whisper (MIT) through [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0). Figtree typeface (SIL Open Font License).
