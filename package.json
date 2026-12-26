@@ -1,7 +1,7 @@
 {
   "name": "pitch-shifter",
   "productName": "Pitch Shifter",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Change the pitch, key and speed of audio files",
   "author": "Alex Gamble",
   "private": true,

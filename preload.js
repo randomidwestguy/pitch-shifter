@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('pitchNative', {
       ipcRenderer.on('words:progress', h);
       return ipcRenderer.invoke('words:prepare').finally(() => ipcRenderer.removeListener('words:progress', h));
     },
-    run: x => ipcRenderer.invoke('words:run', x)
+    detect: x => ipcRenderer.invoke('words:detect', x),
+    run: (x, lang) => ipcRenderer.invoke('words:run', x, lang)
   }
 });

@@ -10,7 +10,7 @@ Change the pitch, key and speed of audio files, play several together, see what 
 
 ## What are they saying?
 
-Select a file and click **What are they saying?** The first time, the app downloads the Whisper speech model (about 208 MB) and keeps it, so later runs work offline. It always listens to the original audio, not the pitch-shifted version, and shows each line in its language with the English translation underneath.
+Select a file and click **What are they saying?** The first time, the app downloads the Whisper speech model (about 640 MB, unpacked to about 375 MB) and keeps it, so later runs work offline. It always listens to the original audio, not the pitch-shifted version, and shows each line in its language with the English translation underneath.
 
 ## Shortcuts
 

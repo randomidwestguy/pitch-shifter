@@ -59,10 +59,10 @@ function menu() {
   ]);
 }
 
-// "What are they saying?": Whisper base through sherpa-onnx, downloaded the first time it's used
-const MODEL_URL = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2';
-const MODEL_FILES = ['base-encoder.int8.onnx', 'base-decoder.int8.onnx', 'base-tokens.txt'];
-const modelDir = () => path.join(app.getPath('userData'), 'whisper-base');
+// "What are they saying?": Whisper small through sherpa-onnx, downloaded the first time it's used
+const MODEL_URL = 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-small.tar.bz2';
+const MODEL_FILES = ['small-encoder.int8.onnx', 'small-decoder.int8.onnx', 'small-tokens.txt'];
+const modelDir = () => path.join(app.getPath('userData'), 'whisper-small');
 const haveModel = () => MODEL_FILES.every(f => fs.existsSync(path.join(modelDir(), f)));
 
 function download(url, file, onProgress) {
@@ -88,13 +88,15 @@ function download(url, file, onProgress) {
 
 function unpack(archive, into) {
   return new Promise((resolve, reject) => {
-    const p = spawn('/usr/bin/tar', ['-xjf', archive, '-C', into, ...MODEL_FILES.map(f => `sherpa-onnx-whisper-base/${f}`)]);
+    const p = spawn('/usr/bin/tar', ['-xjf', archive, '-C', into, ...MODEL_FILES.map(f => `sherpa-onnx-whisper-small/${f}`)]);
     p.on('error', reject);
     p.on('close', code => code === 0 ? resolve() : reject(new Error('The speech model could not be unpacked.')));
   });
 }
 
 async function fetchModel(send) {
+  // the earlier, less accurate base model isn't used any more
+  fs.rmSync(path.join(app.getPath('userData'), 'whisper-base'), { recursive: true, force: true });
   if (haveModel()) return;
   const tmp = fs.mkdtempSync(path.join(app.getPath('temp'), 'pitch-shifter-'));
   try {
@@ -103,7 +105,7 @@ async function fetchModel(send) {
     send({ stage: 'unpack', got: 1, total: 1 });
     await unpack(archive, tmp);
     fs.mkdirSync(modelDir(), { recursive: true });
-    for (const f of MODEL_FILES) fs.renameSync(path.join(tmp, 'sherpa-onnx-whisper-base', f), path.join(modelDir(), f));
+    for (const f of MODEL_FILES) fs.renameSync(path.join(tmp, 'sherpa-onnx-whisper-small', f), path.join(modelDir(), f));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -136,14 +138,16 @@ ipcMain.handle('words:prepare', e => {
   if (!preparing) preparing = fetchModel(send).then(() => { send({ stage: 'open', got: 1, total: 1 }); return startService(); }).finally(() => { preparing = null; });
   return preparing.then(() => true);
 });
-ipcMain.handle('words:run', async (_e, x) => {
+async function ask(m) {
   await startService();
   return new Promise((resolve, reject) => {
     const id = ++seq;
     pending.set(id, { resolve, reject });
-    service.postMessage({ t: 'run', id, x: Array.from(x) });
+    service.postMessage({ ...m, id, x: Array.from(m.x) });
   });
-});
+}
+ipcMain.handle('words:detect', (_e, x) => ask({ t: 'detect', x }));
+ipcMain.handle('words:run', (_e, x, lang) => ask({ t: 'run', x, lang }));
 
 app.setAboutPanelOptions({
   applicationName: 'Pitch Shifter',

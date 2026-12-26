@@ -536,11 +536,16 @@ W.to16k=(chs,sr)=>{const L=chs[0],R=chs[1]||chs[0],g=(a,b)=>b?g(b,a%b):a,d=g(sr,
  for(let i=0;i<n;i++){const c=i*dn/up,b=Math.floor(c)-half;let s=0;
   if(P){const t=(i%P)*taps;for(let j=0;j<taps;j++){const q=b+j;if(q>=0&&q<L.length)s+=(L[q]+R[q])*tab[t+j]}o[i]=s*.5}
   else{let ws=0;for(let j=0;j<taps;j++){const q=b+j,w=wfun(q-c);if(q>=0&&q<L.length){s+=(L[q]+R[q])*.5*w;ws+=w}}o[i]=ws?s/ws:0}}return o};
-// split at pauses into phrases of 4 to 28 seconds, never more than 30
+// split at every pause of a third of a second or more, so each sung or spoken line is its own piece (never over 28 s)
 W.phrases=x=>{const H=320,n=Math.floor(x.length/H),e=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let j=i*H;j<(i+1)*H;j++)s+=x[j]*x[j];e[i]=Math.sqrt(s/H)}
- const top=Math.max(1e-4,...e.slice().sort().slice(Math.floor(n*.95)||0)),quiet=e.map(v=>v<top*.08),out=[];let a=0;
- while(a<n){let b=Math.min(n,a+Math.round(28*W.SR/H));if(b<n){let best=-1,run=0,cut=b;for(let i=a+Math.round(4*W.SR/H);i<b;i++){run=quiet[i]?run+1:0;if(run>=best&&run>=8){best=run;cut=i-(run>>1)}}if(best<0){let m=1e9;for(let i=b-Math.round(6*W.SR/H);i<b;i++)if(e[i]<m){m=e[i];cut=i}}b=cut}
-  let loud=0;for(let i=a;i<b;i++)if(e[i]>top*.12)loud++;if(loud>12)out.push([a*H,b*H]);a=b}return out};
+ const top=Math.max(1e-4,e.slice().sort()[Math.floor(n*.95)]||0),quiet=e.map(v=>v<top*.1),F=W.SR/H,out=[];let a=-1,run=0;
+ const keep=(s,t)=>{let loud=0;for(let i=s;i<t;i++)if(e[i]>top*.15)loud++;if(loud>=.25*F)out.push([Math.max(0,s-Math.round(.12*F))*H,Math.min(n,t+Math.round(.12*F))*H])};
+ for(let i=0;i<=n;i++){const q=i===n||quiet[i];if(a<0){if(!q)a=i;continue}run=q?run+1:0;
+  if(i===n||(run>=.33*F&&i-run-a>=1.2*F)){keep(a,i-run+1);a=-1;run=0}
+  else if(i-a>=28*F){let c=i,m=1e9;for(let k=i-Math.round(6*F);k<i;k++)if(e[k]<m){m=e[k];c=k}keep(a,c);a=c;run=0}}
+ return out};
+// each piece gets a steady level and a little silence around it, like Whisper's training audio
+W.prep=x=>{let m=0;for(const v of x)m=Math.max(m,Math.abs(v));const g=m>1e-4?Math.min(30,.9/m):1,o=new Float32Array(x.length+Math.round(.8*W.SR)),p=Math.round(.3*W.SR);for(let i=0;i<x.length;i++)o[p+i]=x[i]*g;return o};
 // log-mel, Whisper style: 400-point Hann STFT, hop 160, 80 Slaney mels, padded to 3000 frames
 
 
@@ -692,22 +697,26 @@ const canWords=!!window.pitchNative?.words||/^https?:$/.test(location.protocol),
 let engP=null,onEng=null,wLine=Promise.resolve();
 function webEngine(){let wk=null,main=null,seq=0;const pend=new Map,url=f=>new URL(f,location.href).href;
  const useMain=async()=>{wk?.terminate();wk=null;const m=await import(url('whisper-web.mjs'));main=await m.createWhisper(p=>onEng?.(p))};
- return{prepare:()=>new Promise((ok,bad)=>{let up=false;const fall=()=>{if(up)return;up=true;useMain().then(ok,bad)};
+ const api={prepare:()=>new Promise((ok,bad)=>{let up=false;const fall=()=>{if(up)return;up=true;useMain().then(ok,bad)};
    try{wk=new Worker(url('whisper-worker.mjs'),{type:'module'})}catch{return fall()}
    wk.onerror=e=>{e.preventDefault?.();if(!up)fall();else for(const[,p]of pend)p.bad(new Error('The speech engine stopped.'))};
    wk.onmessage=({data:d})=>{if(d.t==='prog')onEng?.(d);else if(d.t==='ready'){up=true;ok()}else if(d.t==='done'){pend.get(d.id)?.ok(d.r);pend.delete(d.id)}else if(d.t==='err'){if(!up){up=true;bad(new Error(d.msg))}else{pend.get(d.id)?.bad(new Error(d.msg));pend.delete(d.id)}}};
    wk.postMessage({t:'prep'})}),
-  run:x=>main?main.run(x):new Promise((ok,bad)=>{const id=++seq;pend.set(id,{ok,bad});wk.postMessage({t:'run',id,x},[x.buffer])})}}
-function nativeEngine(){const n=window.pitchNative.words;return{prepare:()=>n.prepare(p=>onEng?.(p)),run:x=>n.run(x)}}
+  detect:x=>main?main.detect(x):ask({t:'detect',x}),run:(x,lang)=>main?main.run(x,lang):ask({t:'run',x,lang})};return api;
+ function ask(m){return new Promise((ok,bad)=>{const id=++seq;pend.set(id,{ok,bad});wk.postMessage({...m,id},[m.x.buffer])})}}
+function nativeEngine(){const n=window.pitchNative.words;return{prepare:()=>n.prepare(p=>onEng?.(p)),detect:x=>n.detect(x),run:(x,lang)=>n.run(x,lang)}}
 function engine(){if(!engP){const e=window.pitchNative?.words?nativeEngine():webEngine();engP=e.prepare().then(()=>e,er=>{engP=null;throw er})}return engP}
 function listen(t){const w=t.words={state:'wait',lines:[],msg:'Waiting for the other file to finish…',p:0};showWords();
  wLine=wLine.then(async()=>{if(t.words!==w)return;try{
   w.state='load';w.msg='Starting the speech model…';showWords();
   onEng=p=>{if(t.words!==w)return;w.p=p.total?p.got/p.total:0;w.msg=p.stage==='unpack'?'Unpacking the speech model, one time only…':p.stage==='open'?'Starting the speech model…':`Getting the speech model, one time only: ${mb(p.got)} of ${mb(p.total)}`;showWords()};
   const E=await engine();onEng=null;const parts=W.phrases(t.x16);w.state='run';
+  // one language for the whole file, judged from up to 30 s of its speech: short lines on their own fool the detector
+  w.msg='Working out the language…';showWords();const bits=[];let len=0;for(const[a,b]of parts){if(len>=30*W.SR)break;const p=W.prep(t.x16.subarray(a,b));bits.push(p);len+=p.length}
+  let lang='en';if(bits.length){const sp=new Float32Array(Math.min(len,30*W.SR));let o=0;for(const p of bits){const k=Math.min(p.length,sp.length-o);sp.set(p.subarray(0,k),o);o+=k}lang=(await E.detect(sp)).lang||'en'}if(t.words!==w)return;
   for(let i=0;i<parts.length;i++){if(t.words!==w)return;w.p=i/parts.length;w.msg=parts.length>1?`Listening… part ${i+1} of ${parts.length}`:'Listening…';showWords();
-   const[a,b]=parts[i],r=await E.run(t.x16.slice(a,b));if(t.words!==w)return;const tx=(r.text||'').trim();
-   if(tx&&!/^[\[(♪*].*[\])♪*]$/.test(tx)&&(r.speech==null||r.speech>.35))w.lines.push({a,lang:r.lang,text:tidy(tx),english:tidy(r.english)})}
+   const[a,b]=parts[i],r=await E.run(W.prep(t.x16.subarray(a,b)),lang);if(t.words!==w)return;const tx=(r.text||'').trim();
+   if(tx&&!/^[\[(♪*].*[\])♪*]$/.test(tx)&&(r.speech==null||r.speech>.35))w.lines.push({a,lang,text:tidy(tx),english:tidy(r.english)})}
   w.state='done'}catch(e){if(t.words===w){w.state='error';w.msg=(e&&e.message)||'Something went wrong.'}}finally{onEng=null;showWords()}})}
 // Whisper sometimes gets stuck repeating itself: keep one copy of a phrase that loops many times
 function tidy(t){let w=String(t||'').trim().split(/\s+/);if(!w[0])return'';for(let L=1;L<=8;L++){const o=[];for(let i=0;i<w.length;){let n=1;while(i+(n+1)*L<=w.length&&w.slice(i,i+L).join(' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')===w.slice(i+n*L,i+(n+1)*L).join(' ').toLowerCase().replace(/[^\p{L}\p{N}]/gu,''))n++;if(n>=(L===1?6:L===2?4:3)){o.push(...w.slice(i,i+L));i+=n*L}else{o.push(w[i]);i++}}w=o}
